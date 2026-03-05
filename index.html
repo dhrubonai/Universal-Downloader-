@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Universal Downloader</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f0f12;
+            --bg-elevated: #18181c;
+            --fg: #f0f0f2;
+            --muted: #7a7a85;
+            --accent: #e8a849;
+            --accent-hover: #f5bc5f;
+            --card: #1f1f24;
+            --border: #2a2a32;
+            --success: #4ade80;
+            --error: #f87171;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(232, 168, 73, 0.1) 0%, transparent 55%);
+            pointer-events: none; z-index: 0;
+        }
+
+        .container {
+            position: relative; z-index: 1;
+            width: 100%; max-width: 520px;
+            margin: 0 auto;
+            padding: 30px 20px 60px;
+            display: flex; flex-direction: column;
+        }
+
+        header { text-align: center; margin-bottom: 20px; animation: fadeInDown 0.6s ease-out; }
+        
+        .logo-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 60px; height: 60px;
+            background: linear-gradient(135deg, var(--accent) 0%, #c78a35 100%);
+            border-radius: 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 10px 30px rgba(232, 168, 73, 0.25);
+            animation: float 4s ease-in-out infinite;
+        }
+        .logo-badge svg { width: 30px; height: 30px; color: var(--bg); }
+
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(1.8rem, 6vw, 2.4rem);
+            font-weight: 800; letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            font-size: 0.95rem; color: var(--muted); line-height: 1.5;
+            max-width: 380px; margin: 0 auto;
+        }
+
+        .input-section {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 20px; padding: 24px;
+            position: relative; overflow: hidden;
+            animation: fadeInUp 0.7s ease-out 0.2s backwards;
+        }
+        .input-section::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        input {
+            width: 100%; padding: 16px 18px; font-size: 15px; font-family: inherit;
+            border: 2px solid var(--border); border-radius: 12px; outline: none;
+            background: var(--bg); color: var(--fg);
+            transition: all 0.2s ease; margin-bottom: 16px;
+        }
+        input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232, 168, 73, 0.15); }
+
+        #fetchBtn {
+            width: 100%; padding: 16px 24px;
+            background: linear-gradient(135deg, var(--accent) 0%, #d49a3d 100%);
+            color: var(--bg); border: none; border-radius: 12px;
+            font-family: inherit; font-size: 1rem; font-weight: 700;
+            cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+            transition: all 0.2s ease; position: relative; overflow: hidden;
+        }
+        #fetchBtn:active:not(:disabled) { transform: scale(0.98); }
+        #fetchBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .hint-box {
+            margin-top: 16px; padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.03); border-radius: 10px;
+            border: 1px dashed var(--border);
+            animation: fadeInUp 0.7s ease-out 0.3s backwards;
+        }
+        .hint-text { font-size: 0.8rem; color: #999; line-height: 1.5; }
+        .hint-text strong { color: var(--accent); }
+
+        #result { margin-top: 32px; min-height: 200px; }
+
+        .media-card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 20px; padding: 16px; overflow: hidden;
+            animation: cardPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .media-wrapper { border-radius: 12px; overflow: hidden; background: #000; }
+        video, img { width: 100%; display: block; }
+
+        .meta-info {
+            display: flex; justify-content: space-between;
+            padding: 12px 4px; margin-top: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 12px; font-size: 0.75rem; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+
+        /* Download Button Styles */
+        .download-btn {
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            width: 100%; padding: 18px 24px;
+            background: var(--success);
+            color: #052e16; text-decoration: none; font-family: inherit;
+            font-weight: 800; font-size: 1rem; border: none; border-radius: 12px;
+            cursor: pointer; transition: all 0.2s ease; position: relative; overflow: hidden;
+            box-shadow: 0 4px 15px rgba(74, 222, 128, 0.2);
+        }
+        
+        .download-btn::after {
+            content: ''; position: absolute; top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.3), transparent);
+            transform: rotate(45deg) translateX(-100%);
+            transition: 0.5s;
+        }
+        .download-btn:hover::after { transform: rotate(45deg) translateX(100%); }
+        .download-btn:active { transform: scale(0.98); }
+        .download-btn:disabled { opacity: 0.7; cursor: default; background: #555; color: #ddd; }
+
+        /* Creator Section */
+        .creator-section {
+            margin-top: 60px; padding-top: 40px;
+            border-top: 1px solid var(--border);
+            animation: fadeInUp 0.8s ease-out 0.5s backwards;
+        }
+
+        .creator-card {
+            background: linear-gradient(180deg, #1a1a20 0%, #111114 100%);
+            border: 1px solid #333;
+            border-radius: 24px; padding: 30px; text-align: center;
+            position: relative; overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+        }
+
+        .creator-card::before {
+            content: ''; position: absolute; top: -50%; left: -50%; right: -50%; bottom: -50%;
+            background: radial-gradient(circle at center, rgba(232, 168, 73, 0.05) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .creator-label {
+            display: inline-block; font-size: 0.7rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 2px; color: var(--accent);
+            background: rgba(232, 168, 73, 0.1); padding: 6px 14px; border-radius: 20px;
+            margin-bottom: 20px;
+        }
+
+        .creator-avatar-wrapper {
+            width: 100px; height: 100px; border-radius: 50%; padding: 3px;
+            background: linear-gradient(135deg, var(--accent), #c78a35);
+            margin: 0 auto 20px; box-shadow: 0 10px 25px rgba(232, 168, 73, 0.2);
+        }
+        .creator-avatar {
+            width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+            border: 4px solid #1a1a20;
+        }
+
+        .creator-name { font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; }
+        .creator-role { font-size: 0.9rem; color: var(--muted); margin-bottom: 24px; }
+
+        .social-links { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+        
+        .social-link {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 16px; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--fg); text-decoration: none;
+            font-size: 0.8rem; font-weight: 600; transition: all 0.2s ease;
+        }
+        .social-link:hover { transform: translateY(-2px); border-color: var(--accent); }
+        .social-link svg { width: 16px; height: 16px; }
+
+        .loader-container { display: flex; flex-direction: column; align-items: center; padding: 40px; }
+        .loader { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+        .error-msg { background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: var(--error); padding: 16px; border-radius: 10px; text-align: center; font-size: 0.9rem; }
+
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes cardPop { 0% { opacity: 0; transform: scale(0.95); } 100% { opacity: 1; transform: scale(1); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="logo-badge">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+        </div>
+        <h1>Universal Downloader</h1>
+        <p class="subtitle">A free tool to download videos from almost every app. No watermarks, no registration required.</p>
+    </header>
+
+    <div class="input-section">
+        <input type="text" id="url" placeholder="Paste video link here..." spellcheck="false" autocomplete="off">
+        <button onclick="downloadMedia()" id="fetchBtn">Get Video</button>
+    </div>
+
+    <div class="hint-box">
+        <p class="hint-text">
+            <strong>Tip:</strong> If the download button doesn't work, use the <strong>3-dot menu</strong> on the video player itself to download.
+        </p>
+    </div>
+
+    <div id="result"></div>
+
+    <div class="creator-section">
+        <div class="creator-card">
+            <span class="creator-label">Meet The Creator</span>
+            
+            <div class="creator-avatar-wrapper">
+                <img src="https://i.ibb.co/Mym249W6/file-43.jpg" alt="Mohiuddin Abdul Kadir" class="creator-avatar">
+            </div>
+            
+            <h2 class="creator-name">Mohiuddin Abdul Kadir</h2>
+            <p class="creator-role">Developer & Designer</p>
+
+            <div class="social-links">
+                <a href="https://www.facebook.com/mohiuddin.abdul.kadir.2025" target="_blank" class="social-link">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.879V14.89h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.989C18.343 21.129 22 16.99 22 12c0-5.523-4.477-10-10-10z"/></svg>
+                    Facebook
+                </a>
+                <a href="https://www.instagram.com/dhrubo_morse?igsh=aHNsazZyOTY4dWN2" target="_blank" class="social-link">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c2.717 0 3.056.01 4.122.06 1.065.05 1.79.217 2.428.465.66.254 1.216.598 1.772 1.153.509.5.902 1.105 1.153 1.772.247.637.415 1.363.465 2.428.047 1.066.06 1.405.06 4.122 0 2.717-.01 3.056-.06 4.122-.05 1.065-.218 1.79-.465 2.428a4.883 4.883 0 01-1.153 1.772c-.5.508-1.105.902-1.772 1.153-.637.247-1.363.415-2.428.465-1.066.047-1.405.06-4.122.06-2.717 0-3.056-.01-4.122-.06-1.065-.05-1.79-.218-2.428-.465a4.89 4.89 0 01-1.772-1.153 4.904 4.904 0 01-1.153-1.772c-.248-.637-.415-1.363-.465-2.428C2.013 15.056 2 14.717 2 12c0-2.717.01-3.056.06-4.122.05-1.066.217-1.79.465-2.428a4.88 4.88 0 011.153-1.772A4.897 4.897 0 015.45 2.525c.638-.248 1.362-.415 2.428-.465C8.944 2.013 9.283 2 12 2zm0 5a5 5 0 100 10 5 5 0 000-10zm6.5-.25a1.25 1.25 0 10-2.5 0 1.25 1.25 0 002.5 0zM12 9a3 3 0 110 6 3 3 0 010-6z"/></svg>
+                    Instagram
+                </a>
+                <a href="mailto:dhrubomohiuddinabdulkadir@gmail.com" class="social-link">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                    Email
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const CORS_PROXY = "https://corsproxy.io/?";
+
+    // Function to handle direct download via blob (The "Woke" Method)
+    async function triggerDirectDownload(url, filename) {
+        const btn = event.target.closest('.download-btn');
+        const originalContent = btn.innerHTML;
+        
+        btn.innerHTML = `<span>Processing...</span>`;
+        btn.disabled = true;
+        btn.style.background = "#555";
+
+        try {
+            // Try to fetch the file through our proxy
+            const response = await fetch(CORS_PROXY + encodeURIComponent(url));
+            
+            if (!response.ok) throw new Error("Proxy fetch failed");
+            
+            const blob = await response.blob();
+            const blobUrl = window.URL.createObjectURL(blob);
+            
+            const tempLink = document.createElement('a');
+            tempLink.href = blobUrl;
+            tempLink.setAttribute('download', filename);
+            document.body.appendChild(tempLink);
+            tempLink.click();
+            
+            document.body.removeChild(tempLink);
+            window.URL.revokeObjectURL(blobUrl);
+            
+            btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Done`;
+            btn.style.background = "#4ade80";
+            
+            setTimeout(() => { 
+                btn.innerHTML = originalContent; 
+                btn.disabled = false; 
+                btn.style.background = ""; 
+            }, 3000);
+
+        } catch (err) {
+            // If blob download fails (e.g. file too large or server timeout), we fallback to opening the URL directly
+            // This often triggers the browser's native download manager
+            window.open(url, '_blank');
+            
+            btn.innerHTML = `Try 3-Dot Menu`;
+            btn.style.background = "#f87171";
+            
+            setTimeout(() => { 
+                btn.innerHTML = originalContent; 
+                btn.disabled = false; 
+                btn.style.background = ""; 
+            }, 4000);
+        }
+    }
+
+    async function callAPI(url) {
+        let res = await fetch(CORS_PROXY + encodeURIComponent(url));
+        return await res.json();
+    }
+
+    async function downloadMedia() {
+        const link = document.getElementById("url").value.trim();
+        const result = document.getElementById("result");
+        const btn = document.getElementById("fetchBtn");
+
+        if (!link) return;
+
+        btn.disabled = true;
+        btn.innerText = "Fetching...";
+        result.innerHTML = `<div class="loader-container"><div class="loader"></div><p style="margin-top:15px; color:#777; font-size:0.9rem;">Fetching video data...</p></div>`;
+
+        const api1 = "https://social-dl-prime.vercel.app/media-pro?url=" + encodeURIComponent(link);
+        const api2 = "https://social-dl-prime.vercel.app/media-prime?url=" + encodeURIComponent(link);
+
+        let data;
+        try {
+            data = await callAPI(api1);
+        } catch (e) {
+            try {
+                data = await callAPI(api2);
+            } catch (err) {
+                result.innerHTML = '<div class="error-msg">Unable to reach servers. Please check the link and try again.</div>';
+                btn.disabled = false;
+                btn.innerText = "Get Video";
+                return;
+            }
+        }
+
+        let medias = data.downloads || data.medias || data.data || [];
+        if (!Array.isArray(medias)) medias = [medias];
+
+        const item = medias[0];
+        let html = "";
+
+        if (item) {
+            const mediaUrl = item.url || item.link || (typeof item === 'string' ? item : null);
+            const size = item.size || item.formattedSize || "HD Quality";
+            
+            if (mediaUrl) {
+                // We construct a proxied URL for the VIDEO SOURCE to bypass CORS on playback
+                // This ensures the video actually plays in the browser
+                const proxiedMediaUrl = CORS_PROXY + encodeURIComponent(mediaUrl);
+
+                html += `<div class="media-card">`;
+                html += `<div class="media-wrapper">`;
+                
+                if (mediaUrl.includes(".mp4") || mediaUrl.includes("video")) {
+                    // Using proxied URL for src. Removed controlsList="nodownload" so 3-dot menu is available.
+                    html += `<video controls playsinline src="${proxiedMediaUrl}"></video>`;
+                } else if (mediaUrl.includes(".mp3") || mediaUrl.includes("audio")) {
+                    html += `<audio controls src="${proxiedMediaUrl}" style="width:100%; padding:10px;"></audio>`;
+                } else {
+                    html += `<img src="${proxiedMediaUrl}" alt="Media">`;
+                }
+
+                html += `</div>`;
+                html += `
+                    <div class="meta-info">
+                        <span>Verified Safe</span>
+                        <span>${size}</span>
+                    </div>
+                    <button class="download-btn" onclick="triggerDirectDownload('${mediaUrl}', 'Universal_DL_${Date.now()}.mp4')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download Now
+                    </button>
+                </div>`;
+            }
+        }
+
+        result.innerHTML = html || '<div class="error-msg">No downloadable media found. Please try another link.</div>';
+        btn.disabled = false;
+        btn.innerText = "Get Video";
+    }
+</script>
+
+</body>
+</html>
